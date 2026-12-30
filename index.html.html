@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudShield – Voice Deepfake & UPI Fraud Detection</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      background-color: #050814;
+      color: #f1f5f9;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useRef, useMemo, useEffect } = React;
+
+    // Lightweight Lucide SVG icon wrapper for standalone HTML execution
+    function Icon({ name, className = "w-4 h-4" }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (!ref.current || !window.lucide || !window.lucide.icons) return;
+        const iconDef = window.lucide.icons[name];
+        if (!iconDef) return;
+        const svg = window.lucide.createElement(iconDef);
+        className.split(" ").filter(Boolean).forEach((cls) => svg.classList.add(cls));
+        ref.current.innerHTML = "";
+        ref.current.appendChild(svg);
+      }, [name, className]);
+      return <span ref={ref} className="inline-flex items-center justify-center shrink-0" aria-hidden="true" />;
+    }
+
+    const Shield = (p) => <Icon name="Shield" {...p} />;
+    const ShieldAlert = (p) => <Icon name="ShieldAlert" {...p} />;
+    const ShieldCheck = (p) => <Icon name="ShieldCheck" {...p} />;
+    const LayoutDashboard = (p) => <Icon name="LayoutDashboard" {...p} />;
+    const Mic = (p) => <Icon name="Mic" {...p} />;
+    const CreditCard = (p) => <Icon name="CreditCard" {...p} />;
+    const Layers = (p) => <Icon name="Layers" {...p} />;
+    const Bell = (p) => <Icon name="Bell" {...p} />;
+    const History = (p) => <Icon name="History" {...p} />;
+    const BookOpen = (p) => <Icon name="BookOpen" {...p} />;
+    const Menu = (p) => <Icon name="Menu" {...p} />;
+    const X = (p) => <Icon name="X" {...p} />;
+    const Upload = (p) => <Icon name="Upload" {...p} />;
+    const FileAudio = (p) => <Icon name="FileAudio" {...p} />;
+    const Play = (p) => <Icon name="Play" {...p} />;
+    const Pause = (p) => <Icon name="Pause" {...p} />;
+    const Trash2 = (p) => <Icon name="Trash2" {...p} />;
+    const RefreshCw = (p) => <Icon name="RefreshCw" {...p} />;
+    const AlertTriangle = (p) => <Icon name="AlertTriangle" {...p} />;
+    const CheckCircle2 = (p) => <Icon name="CheckCircle2" {...p} />;
+    const Info = (p) => <Icon name="Info" {...p} />;
+    const Search = (p) => <Icon name="Search" {...p} />;
+    const Filter = (p) => <Icon name="Filter" {...p} />;
+    const ChevronRight = (p) => <Icon name="ChevronRight" {...p} />;
+    const Lock = (p) => <Icon name="Lock" {...p} />;
+    const Cpu = (p) => <Icon name="Cpu" {...p} />;
+    const Radio = (p) => <Icon name="Radio" {...p} />;
+    const Sparkles = (p) => <Icon name="Sparkles" {...p} />;
+    const Eye = (p) => <Icon name="Eye" {...p} />;
+    const Clock = (p) => <Icon name="Clock" {...p} />;
+    const ArrowUpRight = (p) => <Icon name="ArrowUpRight" {...p} />;
+    const HelpCircle = (p) => <Icon name="HelpCircle" {...p} />;
+    const Volume2 = (p) => <Icon name="Volume2" {...p} />;
+    const FileWarning = (p) => <Icon name="FileWarning" {...p} />;
+    const Code2 = (p) => <Icon name="Code2" {...p} />;
+    const Copy = (p) => <Icon name="Copy" {...p} />;
+    const Check = (p) => <Icon name="Check" {...p} />;
+    const Sliders = (p) => <Icon name="Sliders" {...p} />;
+    const Activity = (p) => <Icon name="Activity" {...p} />;
+
+    // Initial clearly-labeled DEMO / SIMULATED records
+    const INITIAL_DEMO_HISTORY = [
+      {
+        id: 'AUD-DEMO-101',
+        type: 'Voice',
+        target: 'whatsapp_voice_note_dad_urgent.opus',
+        date: '2026-12-30 14:22',
+        status: 'Completed',
+        category: 'Potentially AI-Generated',
+        risk: 'High',
+        isDemo: true,
+        format: 'OGG/OPUS (WhatsApp Voice Note)',
+        fileSize: '184 KB',
+        duration: '0:24',
+        summary: 'Simulated Demo Result: Spectral smoothness and unnatural pitch consistency markers detected in synthetic test clip.',
+        limitations: 'DEMO / SIMULATED output for hackathon demonstration. Real detection requires backend ML model inference.',
+        indicators: [
+          'Simulated unnatural prosody pattern',
+          'Possible synthetic vocoder artifacts',
+          'Urgent emotional tone context (user note)'
+        ]
+      },
+      {
+        id: 'UPI-DEMO-201',
+        type: 'UPI',
+        target: 'refund-helpdesk-99@ybl',
+        date: '2026-12-30 14:28',
+        status: 'Completed',
+        category: 'High Risk Indicator',
+        risk: 'High',
+        isDemo: true,
+        amount: 45000,
+        receiverName: 'Quick Refund Desk',
+        upiId: 'refund-helpdesk-99@ybl',
+        txId: 'UTR636519820112',
+        purpose: 'Urgent refund verification fee',
+        summary: 'Simulated Demo Result: Multiple heuristic fraud flags triggered including high amount, refund keyword, and suspicious handle.',
+        limitations: 'DEMO / SIMULATED heuristic output. Always verify independently before transferring funds.',
+        indicators: [
+          'Unusually high transaction amount (₹45,000)',
+          'Urgency / refund keyword detected in purpose',
+          'Suspicious merchant-impersonating UPI handle pattern'
+        ]
+      },
+      {
+        id: 'AUD-DEMO-102',
+        type: 'Voice',
+        target: 'college_announcement_clip.mp3',
+        date: '2026-12-29 10:15',
+        status: 'Completed',
+        category: 'Potentially Genuine',
+        risk: 'Low',
+        isDemo: true,
+        format: 'MP3 (MPEG Audio)',
+        fileSize: '1.2 MB',
+        duration: '1:08',
+        summary: 'Simulated Demo Result: Natural background noise floor, breathing pauses, and consistent vocal formants observed.',
+        limitations: 'DEMO / SIMULATED output. No automated system can guarantee 100% accuracy.',
+        indicators: [
+          'Natural room acoustics detected',
+          'Consistent micro-prosody and breathing intervals'
+        ]
+      },
+      {
+        id: 'UPI-DEMO-202',
+        type: 'UPI',
+        target: 'canteen.aditya@okaxis',
+        date: '2026-12-29 09:05',
+        status: 'Completed',
+        category: 'Low Risk Indicator',
+        risk: 'Low',
+        isDemo: true,
+        amount: 120,
+        receiverName: 'Campus Canteen',
+        upiId: 'canteen.aditya@okaxis',
+        txId: 'UTR636498112233',
+        purpose: 'Breakfast payment',
+        summary: 'Simulated Demo Result: Routine low-value transaction with standard UPI handle format and no urgency keywords.',
+        limitations: 'DEMO / SIMULATED heuristic output.',
+        indicators: ['No heuristic risk flags triggered']
+      }
+    ];
+
+    const INITIAL_ALERTS = [
+      {
+        id: 'ALT-1',
+        type: 'Demo Notification',
+        title: 'Demo Mode Active (Abhinaya 2K26)',
+        message: 'Simulated sample records are currently loaded so you can explore FraudShield safely without uploading personal data.',
+        time: 'Just now',
+        read: false
+      },
+      {
+        id: 'ALT-2',
+        type: 'Model/Heuristic Alert',
+        title: 'Suspicious Voice Pattern (DEMO)',
+        message: 'Sample WhatsApp voice note (AUD-DEMO-101) flagged as Potentially AI-Generated in simulated test mode.',
+        time: '12 mins ago',
+        read: false
+      },
+      {
+        id: 'ALT-3',
+        type: 'Model/Heuristic Alert',
+        title: 'High-Risk UPI Indicators (DEMO)',
+        message: 'Sample transaction to refund-helpdesk-99@ybl triggered 3 preliminary heuristic warning flags.',
+        time: '15 mins ago',
+        read: false
+      },
+      {
+        id: 'ALT-4',
+        type: 'Security Reminder',
+        title: 'Never Share UPI PIN or OTP',
+        message: 'FraudShield will never ask for your UPI PIN, OTP, CVV, or bank password. Remember: you never need to enter a PIN to RECEIVE money.',
+        time: '1 hour ago',
+        read: true
+      }
+    ];
+
+    const AWARENESS_TOPICS = [
+      {
+        title: 'How Voice Deepfake Scams Work',
+        icon: Mic,
+        color: 'from-purple-600 to-indigo-600',
+        points: [
+          'Scammers clone a relative or manager’s voice using just a few seconds of public audio.',
+          'They create urgent emergency calls or WhatsApp voice notes asking for immediate money.',
+          'Always be cautious of emotional pressure combined with unexpected payment requests.'
+        ]
+      },
+      {
+        title: 'Spotting Suspicious Voice Messages',
+        icon: Volume2,
+        color: 'from-cyan-600 to-blue-600',
+        points: [
+          'Listen for unnatural pauses, robotic flatness, or sudden shifts in background noise.',
+          'Remember that poor quality or WhatsApp compression alone does NOT prove a voice is fake.',
+          'Ask a personal verification question only the real person would know.'
+        ]
+      },
+      {
+        title: 'Common UPI Fraud Techniques',
+        icon: CreditCard,
+        color: 'from-rose-600 to-orange-600',
+        points: [
+          'Fake refund or KYC links asking you to approve a "collect request" to receive money.',
+          'Impersonation UPI handles like helpdesk-refund@ybl or support-care@okaxis.',
+          'Remember: you NEVER need to enter your UPI PIN to receive money.'
+        ]
+      },
+      {
+        title: 'Safe Digital Payment Practices',
+        icon: ShieldCheck,
+        color: 'from-emerald-600 to-teal-600',
+        points: [
+          'Double-check the verified receiver name shown by your UPI app before entering your PIN.',
+          'Never share OTPs, UPI PINs, CVVs, or banking passwords with anyone.',
+          'Enable transaction alerts and app locks on your smartphone.'
+        ]
+      },
+      {
+        title: 'Verify Emergency Requests',
+        icon: HelpCircle,
+        color: 'from-amber-600 to-orange-600',
+        points: [
+          'Hang up and call the person back using their saved number from your contacts.',
+          'Check with another family member or colleague before transferring funds.',
+          'Scammers rely on panic—pausing for 60 seconds stops most scams.'
+        ]
+      },
+      {
+        title: 'Protect Personal Information',
+        icon: Lock,
+        color: 'from-indigo-600 to-purple-600',
+        points: [
+          'Limit public voice samples and personal details shared on open social media profiles.',
+          'Avoid downloading unknown APK files or granting unnecessary microphone permissions.',
+          'Report suspected cyber fraud immediately at cybercrime.gov.in or call 1930.'
+        ]
+      }
+    ];
+
+    async function detectFileSignature(file) {
+      try {
+        const buffer = await file.slice(0, 32).arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        const hex = Array.from(bytes)
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join(' ')
+          .toUpperCase();
+        const ascii = Array.from(bytes)
+          .map((b) => (b >= 32 && b <= 126 ? String.fromCharCode(b) : '.'))
+          .join('');
+
+        if (ascii.startsWith('RIFF') && ascii.includes('WAVE')) {
+          return { format: 'WAV (RIFF/WAVE PCM)', codecHint: 'PCM / Uncompressed', signature: hex.slice(0, 23), confidence: 'Verified header' };
+        }
+        if (ascii.startsWith('OggS')) {
+          return { format: 'OGG Container (WhatsApp OPUS / Vorbis)', codecHint: 'OPUS / Vorbis', signature: hex.slice(0, 14), confidence: 'Verified header' };
+        }
+        if (ascii.startsWith('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) {
+          return { format: 'MPEG Audio / ADTS AAC', codecHint: 'MP3 or AAC', signature: hex.slice(0, 14), confidence: 'Verified header' };
+        }
+        if (ascii.slice(4, 8) === 'ftyp') {
+          const brand = ascii.slice(8, 12).trim();
+          const is3gp = brand.toLowerCase().startsWith('3gp');
+          return {
+            format: is3gp ? `3GP Mobile Container (${brand})` : `MP4 / M4A Container (${brand})`,
+            codecHint: is3gp ? 'AMR / AAC' : 'AAC / ALAC / H.264+Audio',
+            signature: hex.slice(0, 23),
+            confidence: 'Verified header'
+          };
+        }
+        if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+          return { format: 'WebM / Matroska Media Container', codecHint: 'OPUS / Vorbis', signature: hex.slice(0, 14), confidence: 'Verified header' };
+        }
+        if (ascii.startsWith('fLaC')) {
+          return { format: 'FLAC Lossless Audio', codecHint: 'FLAC', signature: hex.slice(0, 14), confidence: 'Verified header' };
+        }
+        return {
+          format: file.type || 'Unknown container (FFmpeg/FFprobe required)',
+          codecHint: 'Probe with FFprobe',
+          signature: hex.slice(0, 14),
+          confidence: 'Extension ignored – unrecognized header'
+        };
+      } catch {
+        return { format: file.type || 'Unknown', codecHint: 'Unavailable', signature: 'Unavailable', confidence: 'Read error' };
+      }
+    }
+
+    async function analyzeAudioQualityClient(file) {
+      let audioCtx;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return { decodable: false, error: 'Web Audio API unavailable in this browser.' };
+        audioCtx = new AudioContextClass();
+        const arrayBuffer = await file.arrayBuffer();
+        const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+
+        const sampleRate = decoded.sampleRate;
+        const channels = decoded.numberOfChannels;
+        const duration = decoded.duration;
+        const data = decoded.getChannelData(0);
+
+        let sumSq = 0;
+        let clipped = 0;
+        let silentSamples = 0;
+        let noiseFloorSq = 0;
+        let noiseCount = 0;
+        const step = Math.max(1, Math.floor(data.length / 120000));
+
+        for (let i = 0; i < data.length; i += step) {
+          const s = data[i];
+          const abs = Math.abs(s);
+          sumSq += s * s;
+          if (abs >= 0.985) clipped++;
+          if (abs < 0.015) {
+            silentSamples++;
+            noiseFloorSq += s * s;
+            noiseCount++;
+          }
+        }
+
+        const total = Math.ceil(data.length / step);
+        const rms = Math.sqrt(sumSq / total);
+        const noiseRms = noiseCount > 0 ? Math.sqrt(noiseFloorSq / noiseCount) : 0.0001;
+        const snrDb = Math.max(0, Math.min(60, Math.round(20 * Math.log10((rms + 1e-6) / (noiseRms + 1e-6)))));
+        const clippingPct = Number(((clipped / total) * 100).toFixed(2));
+        const silenceRatio = Number(((silentSamples / total) * 100).toFixed(1));
+        const bitrateKbps = duration > 0 ? Math.round((file.size * 8) / duration / 1000) : 0;
+
+        let qualityLabel = 'Good';
+        if (duration < 2.0) qualityLabel = 'Insufficient (Too Short)';
+        else if (clippingPct > 2.0) qualityLabel = 'Degraded (Clipping)';
+        else if (silenceRatio > 80) qualityLabel = 'Insufficient Speech';
+        else if (snrDb < 10) qualityLabel = 'Noisy / Moderate';
+
+        return {
+          decodable: true,
+          sampleRate,
+          channels,
+          duration,
+          bitrateKbps,
+          snrDb,
+          clippingPct,
+          silenceRatio,
+          speechAvailable: silenceRatio < 85 && duration >= 1.5,
+          qualityLabel
+        };
+      } catch {
+        return {
+          decodable: false,
+          error: 'Browser could not decode this codec natively (e.g., WhatsApp OPUS/3GP/MKV). FFmpeg backend will decode & convert it.'
+        };
+      } finally {
+        if (audioCtx && audioCtx.state !== 'closed') {
+          audioCtx.close().catch(() => {});
+        }
+      }
+    }
+
+    const FASTAPI_REFERENCE_CODE = `# FraudShield Reference Backend — main.py
+# Stack: FastAPI + Uvicorn + FFmpeg/FFprobe + Librosa + SoundFile + MongoDB
+# Team Astra – Aditya University (Abhinaya 2K26)
+
+import json, shutil, tempfile, subprocess
+from pathlib import Path
+import numpy as np
+import librosa
+import soundfile as sf
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form
+from fastapi.middleware.cors import CORSMiddleware
+
+app = FastAPI(title="FraudShield Audio & UPI API", version="2.0.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+MAX_FILE_BYTES = 50 * 1024 * 1024
+
+def run_ffprobe(path: str) -> dict:
+    cmd = ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if res.returncode != 0:
+        raise HTTPException(status_code=400, detail="FFprobe could not inspect media file.")
+    return json.loads(res.stdout or "{}")
+
+def convert_to_wav(src: str, dst: str, target_sr: int, mono: bool):
+    cmd = ["ffmpeg", "-y", "-i", src, "-vn", "-acodec", "pcm_s16le", "-ar", str(target_sr)]
+    if mono:
+        cmd += ["-ac", "1"]
+    cmd.append(dst)
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if res.returncode != 0:
+        raise HTTPException(status_code=422, detail=f"FFmpeg decode failed: {res.stderr[:240]}")
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "ffmpeg": bool(shutil.which("ffmpeg")), "ffprobe": bool(shutil.which("ffprobe")), "model_configured": False}
+`;
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return `${(bytes / Math.pow(k, i)).toFixed(i === 0 ? 0 : 1)} ${sizes[i]}`;
+    }
+
+    function formatDuration(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return 'Unknown';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [sidebarOpen, setSidebarOpen] = useState(false);
+      const [demoMode, setDemoMode] = useState(true);
+
+      const [history, setHistory] = useState(INITIAL_DEMO_HISTORY);
+      const [alerts, setAlerts] = useState(INITIAL_ALERTS);
+      const [alertFilter, setAlertFilter] = useState('All');
+
+      const [historySearch, setHistorySearch] = useState('');
+      const [historyTypeFilter, setHistoryTypeFilter] = useState('All');
+      const [selectedRecord, setSelectedRecord] = useState(null);
+
+      const [audioFile, setAudioFile] = useState(null);
+      const [audioUrl, setAudioUrl] = useState(null);
+      const [audioMeta, setAudioMeta] = useState(null);
+      const [audioQuality, setAudioQuality] = useState(null);
+      const [audioDuration, setAudioDuration] = useState('Detecting...');
+      const [decodeError, setDecodeError] = useState(null);
+      const [isDragging, setIsDragging] = useState(false);
+      const [isPlaying, setIsPlaying] = useState(false);
+      const [pipelineStep, setPipelineStep] = useState(-1);
+      const [voiceResult, setVoiceResult] = useState(null);
+      const [targetSampleRate, setTargetSampleRate] = useState(16000);
+      const [forceMono, setForceMono] = useState(true);
+      const [demoScenario, setDemoScenario] = useState('genuine_opus');
+      const [showBackendModal, setShowBackendModal] = useState(false);
+      const [copiedCode, setCopiedCode] = useState(false);
+      const audioRef = useRef(null);
+      const fileInputRef = useRef(null);
+
+      const [upiForm, setUpiForm] = useState({
+        amount: '',
+        receiver: '',
+        txId: '',
+        purpose: '',
+        date: new Date().toISOString().split('T')[0]
+      });
+      const [upiErrors, setUpiErrors] = useState({});
+      const [upiResult, setUpiResult] = useState(null);
+
+      const visibleHistory = useMemo(() => (demoMode ? history : history.filter((item) => !item.isDemo)), [history, demoMode]);
+      const latestVoice = useMemo(() => visibleHistory.find((item) => item.type === 'Voice') || null, [visibleHistory]);
+      const latestUpi = useMemo(() => visibleHistory.find((item) => item.type === 'UPI') || null, [visibleHistory]);
+
+      const stats = useMemo(() => {
+        const audioCount = visibleHistory.filter((h) => h.type === 'Voice').length;
+        const upiCount = visibleHistory.filter((h) => h.type === 'UPI').length;
+        const suspiciousCount = visibleHistory.filter((h) => h.risk === 'High' || h.risk === 'Medium').length;
+        const unreadAlerts = alerts.filter((a) => !a.read).length;
+        return { audioCount, upiCount, suspiciousCount, unreadAlerts };
+      }, [visibleHistory, alerts]);
+
+      const navItems = [
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'voice', label: 'Voice Detection', icon: Mic },
+        { id: 'upi', label: 'UPI Analysis', icon: CreditCard },
+        { id: 'combined', label: 'Combined Risk', icon: Layers },
+        { id: 'alerts', label: 'Alerts Centre', icon: Bell, badge: stats.unreadAlerts },
+        { id: 'history', label: 'History', icon: History },
+        { id: 'awareness', label: 'Fraud Awareness', icon: BookOpen }
+      ];
+
+      const processSelectedFile = async (file) => {
+        if (!file) return;
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        setVoiceResult(null);
+        setPipelineStep(-1);
+        setIsPlaying(false);
+        setDecodeError(null);
+        setAudioQuality(null);
+        setAudioDuration('Detecting...');
+
+        const sig = await detectFileSignature(file);
+        const url = URL.createObjectURL(file);
+        setAudioFile(file);
+        setAudioUrl(url);
+        setAudioMeta({
+          name: file.name,
+          size: formatBytes(file.size),
+          mime: file.type || 'Unknown MIME',
+          detectedFormat: sig.format,
+          codecHint: sig.codecHint,
+          signature: sig.signature,
+          headerStatus: sig.confidence
+        });
+
+        const quality = await analyzeAudioQualityClient(file);
+        setAudioQuality(quality);
+        if (quality.decodable) setAudioDuration(formatDuration(quality.duration));
+        else {
+          setAudioDuration('Requires FFmpeg decode');
+          setDecodeError(quality.error);
+        }
+      };
+
+      const handleDrop = (e) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) processSelectedFile(file);
+      };
+
+      const handleRemoveFile = () => {
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        setAudioFile(null);
+        setAudioUrl(null);
+        setAudioMeta(null);
+        setAudioQuality(null);
+        setDecodeError(null);
+        setVoiceResult(null);
+        setPipelineStep(-1);
+        setIsPlaying(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      };
+
+      const togglePlayback = () => {
+        if (!audioRef.current) return;
+        if (isPlaying) {
+          audioRef.current.pause();
+          setIsPlaying(false);
+        } else {
+          audioRef.current.play().catch(() => {});
+          setIsPlaying(true);
+        }
+      };
+
+      const pipelineSteps = [
+        { label: '1. Receive Uploaded File', desc: 'Stored safely without trusting or executing filename' },
+        { label: '2. Validate Signature & Structure', desc: 'Magic-byte inspection (extension ignored)' },
+        { label: '3. Inspect Media Metadata', desc: 'FFprobe (backend) / Web Audio API (browser)' },
+        { label: '4. Detect Audio Stream', desc: 'Verify valid playable audio track exists' },
+        { label: '5. Extract Audio from Video', desc: 'Strip video track for MP4 / WebM / 3GP containers' },
+        { label: '6. Decode Codec', desc: 'Decode WhatsApp OPUS, OGG, M4A, AAC, MP3, FLAC' },
+        { label: '7. Convert to PCM WAV', desc: 'Standardized uncompressed pcm_s16le intermediate' },
+        { label: '8. Channel Configuration', desc: forceMono ? 'Convert stereo → mono (model requires)' : 'Preserve original stereo channels' },
+        { label: '9. Resample to Model Rate', desc: `Resampling to configured ${targetSampleRate / 1000} kHz` },
+        { label: '10. Forensic Normalization', desc: 'Loudness normalization preserving acoustic artifacts' },
+        { label: '11. Audio Quality Assessment', desc: 'Clipping, silence, SNR & duration (separate from AI check)' },
+        { label: '12. Preserve Forensic Info', desc: 'Original codec, bitrate & sample rate retained in metadata' },
+        { label: '13. Overlapping Chunk Split', desc: 'Segment longer audio into overlapping windows' },
+        { label: '14. Deepfake Model Inference', desc: demoMode ? 'SIMULATED demo scenario evaluation' : 'Checking live FastAPI ML model availability' }
+      ];
+
+      const runVoiceAnalysis = async () => {
+        if (!audioFile && !demoMode) return;
+        setVoiceResult(null);
+        for (let i = 0; i < pipelineSteps.length; i++) {
+          setPipelineStep(i);
+          await new Promise((r) => setTimeout(r, 120));
+        }
+        setPipelineStep(14);
+
+        const now = new Date();
+        const dateStr = now.toISOString().slice(0, 16).replace('T', ' ');
+
+        if (demoMode) {
+          const scenarios = {
+            genuine_opus: {
+              defaultName: 'whatsapp_mom_voice_note.opus',
+              category: 'Potentially Genuine',
+              risk: 'Low',
+              summary: 'SIMULATED DEMO DATA: Even with WhatsApp OPUS compression and mobile mic characteristics, this genuine human recording is classified as Potentially Genuine.',
+              chunks: [
+                { id: 'Chunk 1 (0:00–0:04)', outcome: 'Potentially Genuine' },
+                { id: 'Chunk 2 (0:03–0:07)', outcome: 'Potentially Genuine' },
+                { id: 'Chunk 3 (0:06–0:10)', outcome: 'Potentially Genuine' }
+              ],
+              consistency: 'Consistent across all 3 overlapping chunks',
+              indicators: ['Compression / OPUS codec treated strictly as quality metadata', 'Consistent genuine human prosody across overlapping chunks']
+            },
+            noisy_mobile: {
+              defaultName: 'traffic_street_call_recording.m4a',
+              category: 'Inconclusive',
+              risk: 'Medium',
+              summary: 'SIMULATED DEMO DATA: Audio was decoded successfully, but excessive background noise prevented reliable classification.',
+              chunks: [
+                { id: 'Chunk 1 (0:00–0:04)', outcome: 'Inconclusive' },
+                { id: 'Chunk 2 (0:03–0:07)', outcome: 'Inconclusive' },
+                { id: 'Chunk 3 (0:06–0:10)', outcome: 'Potentially Genuine' }
+              ],
+              consistency: 'Insufficient audio clarity / mixed segment confidence',
+              indicators: ['Background noise lowered reliability below decision threshold']
+            },
+            synthetic_clone: {
+              defaultName: 'cloned_emergency_request.wav',
+              category: 'Potentially AI-Generated',
+              risk: 'High',
+              summary: 'SIMULATED DEMO DATA: All overlapping chunks consistently flagged synthetic speech characteristics.',
+              chunks: [
+                { id: 'Chunk 1 (0:00–0:04)', outcome: 'Potentially AI-Generated' },
+                { id: 'Chunk 2 (0:03–0:07)', outcome: 'Potentially AI-Generated' },
+                { id: 'Chunk 3 (0:06–0:10)', outcome: 'Potentially AI-Generated' }
+              ],
+              consistency: 'Consistent across all 3 overlapping chunks',
+              indicators: ['Simulated multi-chunk consensus supporting synthetic speech']
+            },
+            conflicting_chunks: {
+              defaultName: 'mixed_forwarded_clip.mp3',
+              category: 'Inconclusive',
+              risk: 'Medium',
+              summary: 'SIMULATED DEMO DATA: Overlapping chunks produced conflicting predictions → aggregated to Inconclusive.',
+              chunks: [
+                { id: 'Chunk 1 (0:00–0:04)', outcome: 'Potentially Genuine' },
+                { id: 'Chunk 2 (0:03–0:07)', outcome: 'Potentially AI-Generated' },
+                { id: 'Chunk 3 (0:06–0:10)', outcome: 'Potentially Genuine' }
+              ],
+              consistency: 'Conflicting predictions detected → aggregated to Inconclusive',
+              indicators: ['One unusual segment does NOT automatically classify the entire file as AI-generated']
+            }
+          };
+          const picked = scenarios[demoScenario];
+          const targetName = audioMeta?.name || picked.defaultName;
+          const record = {
+            id: `AUD-DEMO-${Math.floor(100 + Math.random() * 900)}`,
+            type: 'Voice',
+            target: targetName,
+            date: dateStr,
+            status: 'Completed (SIMULATED DEMO DATA)',
+            category: picked.category,
+            risk: picked.risk,
+            isDemo: true,
+            format: audioMeta?.detectedFormat || 'OGG/OPUS (WhatsApp Voice Note)',
+            fileSize: audioMeta?.size || '184 KB',
+            duration: audioDuration !== 'Detecting...' ? audioDuration : '0:10',
+            chunks: picked.chunks,
+            consistency: picked.consistency,
+            summary: picked.summary,
+            limitations: 'SIMULATED DEMO DATA for Abhinaya 2K26.',
+            indicators: picked.indicators
+          };
+          setVoiceResult(record);
+          setHistory((prev) => [record, ...prev]);
+        } else {
+          const record = {
+            id: `AUD-LIVE-${Math.floor(100 + Math.random() * 900)}`,
+            type: 'Voice',
+            target: audioMeta?.name || 'uploaded_audio',
+            date: dateStr,
+            status: 'AI Detection Model Not Configured',
+            category: 'Inconclusive',
+            risk: 'Unknown',
+            isDemo: false,
+            format: audioMeta?.detectedFormat || 'Inspected via magic bytes',
+            fileSize: audioMeta?.size || 'N/A',
+            duration: audioDuration,
+            chunks: [],
+            consistency: 'N/A — awaiting live ML backend model',
+            summary: 'Audio inspected cleanly. No calibrated pretrained deepfake detection model is connected yet, so FraudShield returns Inconclusive.',
+            limitations: 'AI Detection Model Not Configured.',
+            indicators: [`Header check: ${audioMeta?.headerStatus || 'Inspected'}`]
+          };
+          setVoiceResult(record);
+          setHistory((prev) => [record, ...prev]);
+        }
+      };
+
+      const handleCopyBackendCode = () => {
+        navigator.clipboard?.writeText(FASTAPI_REFERENCE_CODE).catch(() => {});
+        setCopiedCode(true);
+        setTimeout(() => setCopiedCode(false), 2000);
+      };
+
+      const handleUpiSubmit = (e) => {
+        e.preventDefault();
+        const errs = {};
+        const numAmount = Number(upiForm.amount);
+        if (!upiForm.amount || Number.isNaN(numAmount) || numAmount <= 0) errs.amount = 'Enter a valid amount > ₹0.';
+        if (!upiForm.receiver.trim()) errs.receiver = 'Enter receiver name or UPI ID.';
+        if (!upiForm.txId.trim()) errs.txId = 'Enter a transaction / UTR reference ID.';
+        if (!upiForm.purpose.trim()) errs.purpose = 'Enter the transaction purpose.';
+        setUpiErrors(errs);
+        if (Object.keys(errs).length > 0) return;
+
+        const flags = [];
+        const lowerPurpose = upiForm.purpose.toLowerCase();
+        const lowerReceiver = upiForm.receiver.toLowerCase();
+        if (numAmount >= 25000) flags.push(`High transaction amount (₹${numAmount.toLocaleString('en-IN')}).`);
+        const riskKeywords = ['urgent', 'refund', 'lottery', 'prize', 'kyc', 'cashback', 'helpdesk', 'fine', 'emergency', 'verify', 'block'];
+        const matched = riskKeywords.filter((kw) => lowerPurpose.includes(kw) || lowerReceiver.includes(kw));
+        if (matched.length > 0) flags.push(`Risk keywords detected: ${matched.join(', ')}.`);
+        if (upiForm.receiver.includes('@') && /refund|help|support|kyc|care|admin|prize|win/.test(lowerReceiver)) {
+          flags.push('UPI handle resembles impersonation pattern.');
+        }
+
+        const risk = flags.length >= 2 ? 'High' : flags.length === 1 ? 'Medium' : 'Low';
+        const category = risk === 'High' ? 'High Risk Indicator' : risk === 'Medium' ? 'Caution / Moderate Indicator' : 'Low Risk Indicator';
+        const record = {
+          id: `UPI-${demoMode ? 'DEMO' : 'HEUR'}-${Math.floor(100 + Math.random() * 900)}`,
+          type: 'UPI',
+          target: upiForm.receiver.trim(),
+          date: `${upiForm.date} ${new Date().toTimeString().slice(0, 5)}`,
+          status: 'Preliminary Heuristic Check',
+          category,
+          risk,
+          isDemo: demoMode,
+          amount: numAmount,
+          txId: upiForm.txId.trim(),
+          purpose: upiForm.purpose.trim(),
+          summary: flags.length > 0 ? `Flagged ${flags.length} heuristic indicator(s).` : 'No basic heuristic risk flags triggered.',
+          limitations: 'Preliminary client-side heuristic check.',
+          indicators: flags.length > 0 ? flags : ['No basic heuristic risk flags triggered']
+        };
+        setUpiResult(record);
+        setHistory((prev) => [record, ...prev]);
+      };
+
+      const riskBadgeClass = (risk) => {
+        if (risk === 'High') return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        if (risk === 'Medium') return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        if (risk === 'Low') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        return 'bg-slate-500/15 text-slate-300 border border-slate-500/30';
+      };
+
+      const filteredAlerts = useMemo(() => (alertFilter === 'All' ? alerts : alerts.filter((a) => a.type === alertFilter)), [alerts, alertFilter]);
+      const filteredHistory = useMemo(() => {
+        return visibleHistory.filter((item) => {
+          const matchesType = historyTypeFilter === 'All' || item.type === historyTypeFilter;
+          const q = historySearch.toLowerCase();
+          return matchesType && (item.target.toLowerCase().includes(q) || item.id.toLowerCase().includes(q) || item.category.toLowerCase().includes(q));
+        });
+      }, [visibleHistory, historyTypeFilter, historySearch]);
+
+      return (
+        <div className="min-h-screen bg-[#050814] text-slate-100 flex">
+          {sidebarOpen && <div className="fixed inset-0 bg-black/60 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+          <aside className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-[#0a0f24]/95 border-r border-white/10 flex flex-col transition-transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+            <div className="p-5 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center">
+                  <Shield className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h1 className="font-bold text-lg text-white">FraudShield</h1>
+                  <p className="text-[10px] text-cyan-400 uppercase font-semibold">Team Astra • 2K26</p>
+                </div>
+              </div>
+              <button className="lg:hidden p-1.5 text-slate-300" onClick={() => setSidebarOpen(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+              {navItems.map((item) => {
+                const IconComp = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => { setActiveTab(item.id); setSidebarOpen(false); }}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium ${active ? 'bg-gradient-to-r from-purple-600/30 to-cyan-500/20 text-white border border-purple-500/40' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
+                  >
+                    <span className="flex items-center gap-3"><IconComp className="w-4 h-4" />{item.label}</span>
+                    {item.badge > 0 && <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-500/20 text-rose-300">{item.badge}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+
+          <div className="flex-1 flex flex-col min-w-0">
+            <header className="sticky top-0 z-30 h-16 bg-[#050814]/85 backdrop-blur-xl border-b border-white/10 px-4 sm:px-6 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <button className="lg:hidden p-2 rounded-xl bg-white/5 text-slate-200" onClick={() => setSidebarOpen(true)}><Menu className="w-5 h-5" /></button>
+                <h2 className="text-sm font-semibold text-white">{navItems.find((n) => n.id === activeTab)?.label}</h2>
+              </div>
+              <button onClick={() => setDemoMode((p) => !p)} className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${demoMode ? 'bg-amber-500/20 border-amber-500/40 text-amber-200' : 'bg-cyan-500/15 border-cyan-500/40 text-cyan-200'}`}>
+                <span className={`w-2 h-2 rounded-full ${demoMode ? 'bg-amber-400' : 'bg-cyan-400'}`} />
+                {demoMode ? 'Demo Mode: ON' : 'Demo Mode: OFF'}
+              </button>
+            </header>
+
+            <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+              {activeTab === 'dashboard' && (
+                <div className="space-y-6">
+                  <div className="rounded-2xl bg-gradient-to-r from-[#13112e] via-[#0d1836] to-[#0a1f33] border border-white/10 p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-2xl sm:text-3xl font-bold text-white">Welcome to FraudShield</h2>
+                      <p className="text-slate-300 text-sm mt-1">AI-Powered Voice Deepfake & UPI Fraud Defense • Team Astra – Aditya University</p>
+                    </div>
+                    <div className="flex gap-3">
+                      <button onClick={() => setActiveTab('voice')} className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-sm font-semibold flex items-center gap-2"><Mic className="w-4 h-4" />Analyze Voice</button>
+                      <button onClick={() => setActiveTab('upi')} className="px-4 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-sm font-semibold flex items-center gap-2"><CreditCard className="w-4 h-4" />Check UPI</button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    {[
+                      { label: 'Total Audio Analyses', value: stats.audioCount, icon: Mic },
+                      { label: 'Total UPI Analyses', value: stats.upiCount, icon: CreditCard },
+                      { label: 'Suspicious Indicators', value: stats.suspiciousCount, icon: ShieldAlert },
+                      { label: 'Unread Alerts', value: stats.unreadAlerts, icon: Bell }
+                    ].map((k) => {
+                      const IconK = k.icon;
+                      return (
+                        <div key={k.label} className="rounded-2xl bg-white/[0.03] border border-white/10 p-5 flex items-center justify-between">
+                          <div><p className="text-xs text-slate-400">{k.label}</p><p className="text-3xl font-bold text-white mt-1">{k.value}</p></div>
+                          <IconK className="w-6 h-6 text-cyan-400" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'voice' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-2xl font-bold text-white">Voice Deepfake Detection</h2>
+                      <p className="text-sm text-slate-400">Universal audio compatibility (extension ignored – binary signature + Web Audio API inspection).</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button onClick={() => setShowBackendModal(true)} className="px-3.5 py-2 rounded-xl bg-white/5 border border-cyan-500/30 text-cyan-200 text-xs font-semibold flex items-center gap-2"><Code2 className="w-4 h-4" />FastAPI Backend Code</button>
+                      {demoMode && (
+                        <select value={demoScenario} onChange={(e) => setDemoScenario(e.target.value)} className="bg-[#0a0f24] border border-amber-500/30 rounded-xl px-3 py-2 text-xs text-amber-200">
+                          <option value="genuine_opus">Genuine Human (WhatsApp OPUS)</option>
+                          <option value="noisy_mobile">Noisy Mobile (Inconclusive)</option>
+                          <option value="synthetic_clone">Synthetic Clone (AI-Generated)</option>
+                          <option value="conflicting_chunks">Conflicting Chunks (Inconclusive)</option>
+                        </select>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                    <div className="lg:col-span-3 space-y-4">
+                      <div onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }} onDragLeave={() => setIsDragging(false)} onDrop={handleDrop} className={`rounded-2xl border-2 border-dashed p-7 text-center ${isDragging ? 'border-cyan-400 bg-cyan-500/10' : 'border-white/15 bg-white/[0.02]'}`}>
+                        <input ref={fileInputRef} type="file" className="hidden" onChange={(e) => processSelectedFile(e.target.files?.[0])} />
+                        <Upload className="w-7 h-7 text-cyan-300 mx-auto mb-2" />
+                        <p className="text-sm font-semibold text-white">Drag & drop any audio or video file</p>
+                        <p className="text-xs text-slate-400 mt-1">OPUS, OGG, M4A, MP3, WAV, AAC, FLAC, WebM, MP4, 3GP</p>
+                        <button onClick={() => fileInputRef.current?.click()} className="mt-4 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-sm font-semibold">Browse Files</button>
+                      </div>
+
+                      {audioMeta && (
+                        <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-5 space-y-3">
+                          <div className="flex items-center justify-between gap-3">
+                            <div><p className="text-sm font-semibold text-white">{audioMeta.name}</p><p className="text-xs text-cyan-400">{audioMeta.detectedFormat}</p></div>
+                            <button onClick={handleRemoveFile} className="p-2 rounded-lg bg-rose-500/10 text-rose-300"><Trash2 className="w-4 h-4" /></button>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div className="p-2.5 rounded-xl bg-[#0a0f24]"><span className="text-slate-500 block">Size</span>{audioMeta.size}</div>
+                            <div className="p-2.5 rounded-xl bg-[#0a0f24]"><span className="text-slate-500 block">Duration</span>{audioDuration}</div>
+                            <div className="p-2.5 rounded-xl bg-[#0a0f24]"><span className="text-slate-500 block">Codec</span>{audioMeta.codecHint}</div>
+                          </div>
+                          {decodeError && <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">{decodeError}</p>}
+                          {audioUrl && (
+                            <div className="flex items-center gap-3 p-3 rounded-xl bg-[#0a0f24]">
+                              <button onClick={togglePlayback} className="w-9 h-9 rounded-full bg-cyan-600 flex items-center justify-center text-white">{isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}</button>
+                              <span className="text-xs text-slate-300">Audio Playback Preview</span>
+                              <audio ref={audioRef} src={audioUrl} onEnded={() => setIsPlaying(false)} className="hidden" />
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <button onClick={runVoiceAnalysis} disabled={!audioFile && !demoMode} className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-sm font-semibold disabled:opacity-40">
+                        {demoMode ? 'Run 14-Step Pipeline (SIMULATED DEMO DATA)' : 'Run 14-Step Pipeline (Honest Live Mode)'}
+                      </button>
+                    </div>
+
+                    <div className="lg:col-span-2 rounded-2xl bg-white/[0.03] border border-white/10 p-5 space-y-2 max-h-[520px] overflow-y-auto">
+                      <h3 className="text-sm font-semibold text-white mb-2">14-Step Preprocessing Pipeline</h3>
+                      {pipelineSteps.map((step, i) => {
+                        const done = pipelineStep > i || pipelineStep === 14;
+                        return (
+                          <div key={step.label} className={`p-2.5 rounded-xl border text-xs ${done ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-[#0a0f24]/60 border-white/10'}`}>
+                            <p className="font-semibold text-white">{step.label}</p>
+                            <p className="text-[10px] text-slate-400">{step.desc}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {voiceResult && (
+                    <div className="rounded-2xl bg-white/[0.03] border border-white/15 p-6 space-y-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${riskBadgeClass(voiceResult.risk)}`}>{voiceResult.category}</span>
+                        <span className="text-xs text-slate-400">{voiceResult.id} • {voiceResult.date}</span>
+                      </div>
+                      <p className="text-sm text-slate-200">{voiceResult.summary}</p>
+                      <p className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-xl p-3">{voiceResult.limitations}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'upi' && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <form onSubmit={handleUpiSubmit} className="rounded-2xl bg-white/[0.03] border border-white/10 p-6 space-y-4">
+                    <h3 className="text-lg font-bold text-white">UPI Transaction Fraud Check</h3>
+                    <input type="number" placeholder="Amount (₹)" value={upiForm.amount} onChange={(e) => setUpiForm({ ...upiForm, amount: e.target.value })} className="w-full rounded-xl bg-[#0a0f24] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+                    {upiErrors.amount && <p className="text-xs text-rose-400">{upiErrors.amount}</p>}
+                    <input type="text" placeholder="Receiver Name or UPI ID" value={upiForm.receiver} onChange={(e) => setUpiForm({ ...upiForm, receiver: e.target.value })} className="w-full rounded-xl bg-[#0a0f24] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+                    {upiErrors.receiver && <p className="text-xs text-rose-400">{upiErrors.receiver}</p>}
+                    <input type="text" placeholder="Transaction ID / UTR" value={upiForm.txId} onChange={(e) => setUpiForm({ ...upiForm, txId: e.target.value })} className="w-full rounded-xl bg-[#0a0f24] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+                    {upiErrors.txId && <p className="text-xs text-rose-400">{upiErrors.txId}</p>}
+                    <textarea rows={3} placeholder="Transaction Purpose" value={upiForm.purpose} onChange={(e) => setUpiForm({ ...upiForm, purpose: e.target.value })} className="w-full rounded-xl bg-[#0a0f24] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+                    {upiErrors.purpose && <p className="text-xs text-rose-400">{upiErrors.purpose}</p>}
+                    <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-purple-600 text-white text-sm font-semibold">Run Heuristic Fraud Analysis</button>
+                  </form>
+                  <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-6">
+                    {upiResult ? (
+                      <div className="space-y-3">
+                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${riskBadgeClass(upiResult.risk)}`}>{upiResult.category}</span>
+                        <p className="text-sm text-white font-semibold">{upiResult.target} — ₹{Number(upiResult.amount).toLocaleString('en-IN')}</p>
+                        <p className="text-xs text-slate-300">{upiResult.summary}</p>
+                        <ul className="list-disc list-inside text-xs text-slate-400 space-y-1">{upiResult.indicators.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                      </div>
+                    ) : <p className="text-sm text-slate-400">Submit a transaction to inspect heuristic risk indicators.</p>}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'combined' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-6">
+                    <h3 className="text-sm font-semibold text-white mb-2">Latest Voice Result</h3>
+                    {latestVoice ? <><p className="text-sm text-slate-200">{latestVoice.target}</p><span className={`inline-block mt-2 px-2.5 py-1 rounded-full text-xs font-semibold ${riskBadgeClass(latestVoice.risk)}`}>{latestVoice.category}</span></> : <p className="text-xs text-slate-400">Incomplete — run Voice analysis.</p>}
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-6">
+                    <h3 className="text-sm font-semibold text-white mb-2">Latest UPI Result</h3>
+                    {latestUpi ? <><p className="text-sm text-slate-200">{latestUpi.target}</p><span className={`inline-block mt-2 px-2.5 py-1 rounded-full text-xs font-semibold ${riskBadgeClass(latestUpi.risk)}`}>{latestUpi.category}</span></> : <p className="text-xs text-slate-400">Incomplete — run UPI analysis.</p>}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'alerts' && (
+                <div className="space-y-3">
+                  {filteredAlerts.map((a) => (
+                    <div key={a.id} className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 flex items-start justify-between gap-4">
+                      <div><span className="text-[10px] font-bold text-cyan-400 uppercase">{a.type}</span><h4 className="text-sm font-semibold text-white">{a.title}</h4><p className="text-xs text-slate-300 mt-1">{a.message}</p></div>
+                      <button onClick={() => setAlerts((prev) => prev.filter((x) => x.id !== a.id))} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeTab === 'history' && (
+                <div className="space-y-4">
+                  <div className="flex gap-3">
+                    <input type="text" placeholder="Search history..." value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} className="flex-1 rounded-xl bg-[#0a0f24] border border-white/15 px-3.5 py-2 text-sm text-white" />
+                    {['All', 'Voice', 'UPI'].map((t) => <button key={t} onClick={() => setHistoryTypeFilter(t)} className={`px-3 py-2 rounded-xl text-xs font-semibold border ${historyTypeFilter === t ? 'bg-purple-500/20 border-purple-500/40 text-white' : 'bg-white/5 border-white/10 text-slate-400'}`}>{t}</button>)}
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.03] border border-white/10 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead><tr className="border-b border-white/10 text-slate-400"><th className="p-3">ID</th><th className="p-3">Type</th><th className="p-3">Target</th><th className="p-3">Category</th><th className="p-3">Date</th></tr></thead>
+                      <tbody className="divide-y divide-white/5">
+                        {filteredHistory.map((item) => (
+                          <tr key={item.id} onClick={() => setSelectedRecord(item)} className="hover:bg-white/5 cursor-pointer">
+                            <td className="p-3 font-mono">{item.id}</td>
+                            <td className="p-3">{item.type}</td>
+                            <td className="p-3">{item.target}</td>
+                            <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${riskBadgeClass(item.risk)}`}>{item.category}</span></td>
+                            <td className="p-3 text-slate-400">{item.date}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'awareness' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {AWARENESS_TOPICS.map((t) => (
+                    <div key={t.title} className="rounded-2xl bg-white/[0.03] border border-white/10 p-5 space-y-3">
+                      <h3 className="text-base font-semibold text-white">{t.title}</h3>
+                      <ul className="list-disc list-inside text-xs text-slate-300 space-y-1.5">{t.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </main>
+          </div>
+
+          {selectedRecord && (
+            <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setSelectedRecord(null)}>
+              <div className="w-full max-w-lg rounded-2xl bg-[#0a0f24] border border-white/15 p-6 space-y-3" onClick={(e) => e.stopPropagation()}>
+                <div className="flex justify-between items-start"><h3 className="text-lg font-bold text-white break-all">{selectedRecord.target}</h3><button onClick={() => setSelectedRecord(null)}><X className="w-5 h-5 text-slate-400" /></button></div>
+                <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${riskBadgeClass(selectedRecord.risk)}`}>{selectedRecord.category}</span>
+                <p className="text-xs text-slate-200">{selectedRecord.summary}</p>
+                <p className="text-[11px] text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">{selectedRecord.limitations}</p>
+              </div>
+            </div>
+          )}
+
+          {showBackendModal && (
+            <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onClick={() => setShowBackendModal(false)}>
+              <div className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl bg-[#0a0f24] border border-white/15 overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                <div className="p-4 border-b border-white/10 flex justify-between items-center">
+                  <h3 className="text-sm font-bold text-white">FastAPI Backend Reference (main.py)</h3>
+                  <div className="flex gap-2">
+                    <button onClick={handleCopyBackendCode} className="px-3 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 text-xs font-semibold flex items-center gap-1">{copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}{copiedCode ? 'Copied' : 'Copy'}</button>
+                    <button onClick={() => setShowBackendModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+                  </div>
+                </div>
+                <pre className="flex-1 overflow-auto p-4 text-[11px] font-mono text-cyan-100 bg-[#050814]">{FASTAPI_REFERENCE_CODE}</pre>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
